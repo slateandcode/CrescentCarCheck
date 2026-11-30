@@ -84,6 +84,13 @@ const ANIM_GATE_SCRIPT =
 // hardcoded fallback means no Netlify env change is needed to ship it.
 const GOOGLE_ADS_ID = process.env.NEXT_PUBLIC_GOOGLE_ADS_ID || 'AW-18241741781'
 
+// The site's ONE Google Tag Manager container: the ads agency's, the id in the
+// HTML the client sent (2026-11-30). The static pages get it from Netlify's
+// snippet injection, which doesn't reach these Next.js pages, so it's set here.
+// Hardcoded on purpose: the Netlify env NEXT_PUBLIC_GTM_ID still holds an older
+// container (GTM-W8TL4Z2H) that must no longer load.
+const GTM_ID = 'GTM-P6FFFH9H'
+
 // Shares window.dataLayer / gtag with the GA4 snippet rendered by
 // <GoogleAnalytics> below — Google's standard multi-product setup.
 const GOOGLE_ADS_INIT = `
@@ -110,9 +117,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       {/* GTM loads after hydration (afterInteractive) — doesn't block first paint.
           If GA4 is ever configured INSIDE this GTM container, unset
           NEXT_PUBLIC_GA_MEASUREMENT_ID below or pageviews double-count. */}
-      {process.env.NEXT_PUBLIC_GTM_ID && (
-        <GoogleTagManager gtmId={process.env.NEXT_PUBLIC_GTM_ID} />
-      )}
+      <GoogleTagManager gtmId={GTM_ID} />
       <body>
         <Navbar />
         <main id="main-content">{children}</main>
