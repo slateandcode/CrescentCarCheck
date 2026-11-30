@@ -1,0 +1,71 @@
+/* About page blocks the client's style.css doesn't have. Uses its tokens and
+   breakpoints (640 / 900 / 1100). Copied to /assets/css/about.css by
+   scripts/import-static-site.mjs and linked from /about only. */
+
+/* 1. Intro + team photos */
+.ab-hero { padding-top: 48px; }
+.ab-hero__title { max-width: 16ch; }
+.ab-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 32px; }
+.ab-photos li { overflow: hidden; border-radius: 16px; background: var(--ink-2); border: 1px solid var(--line); }
+.ab-photos img { display: block; width: 100%; height: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+.ab-photos__cut img { object-position: center top; }
+
+/* 3. Story */
+.ab-story__grid { display: grid; gap: 32px; align-items: center; }
+.ab-story__img { overflow: hidden; border-radius: 18px; }
+.ab-story__img img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+.ab-story .lead + .lead { margin-top: 14px; }
+.ab-story__ticks { margin-top: 22px; }
+.ab-story__btn { margin-top: 28px; }
+
+/* 4. Values */
+.ab-values { background: var(--ink-2); }
+.ab-values__grid { display: grid; gap: 14px; margin-top: 32px; }
+.ab-values__grid li {
+  position: relative; padding: 24px; border-radius: 18px;
+  background: var(--ink-3); border: 1px solid var(--line);
+  transition: border-color .3s var(--ease), transform .3s var(--ease);
+}
+.ab-values__grid li:hover { border-color: rgba(255, 198, 0, .45); transform: translateY(-3px); }
+.ab-values__n { position: absolute; top: 18px; right: 20px; font-style: italic; font-weight: 850; font-size: 30px; color: rgba(255, 255, 255, .1); }
+.ab-values__grid h3 { margin-top: 16px; font-size: 18px; font-weight: 700; }
+.ab-values__grid p { margin-top: 6px; font-size: 15px; color: var(--muted); }
+
+/* 5. Emirates */
+.ab-emirates__grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 32px; }
+.ab-emirates__grid li {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  min-height: 132px; padding: 16px 10px; text-align: center;
+  border-radius: 16px; background: var(--paper-2); border: 1px solid var(--paper-line);
+  font-weight: 700; font-size: 14px; line-height: 1.2;
+  transition: border-color .2s var(--ease), color .2s var(--ease);
+}
+.ab-emirates__grid li:hover { border-color: var(--sun-deep); color: var(--sun-deep); }
+.ab-em { width: 44px; height: 44px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.ab-emirates__note { margin-top: 22px; font-size: 14.5px; color: var(--paper-muted); }
+
+/* 6. Stats */
+.ab-stats { background: var(--ink); padding-block: 48px; border-top: 1px solid var(--line); }
+.ab-stats__list { display: grid; grid-template-columns: 1fr 1fr; gap: 32px 18px; }
+.ab-stats li { position: relative; padding-left: 18px; }
+.ab-stats li::before { content: ''; position: absolute; left: 2px; top: 6px; width: 4px; height: 34px; border-radius: 2px; background: var(--sun); transform: skewX(-20deg); }
+.ab-stats b { display: block; font-style: italic; font-weight: 850; font-size: 40px; line-height: 1.05; color: var(--sun); }
+.ab-stats span { display: block; margin-top: 4px; font-size: 14px; color: var(--muted); }
+
+@media (min-width: 640px) {
+  .ab-values__grid { grid-template-columns: 1fr 1fr; }
+  .ab-emirates__grid { grid-template-columns: repeat(4, 1fr); }
+}
+@media (min-width: 900px) {
+  .ab-hero { padding-top: 72px; }
+  .ab-photos { grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 44px; }
+  .ab-story__grid { grid-template-columns: 5fr 6fr; gap: 64px; }
+  .ab-stats__list { grid-template-columns: repeat(4, 1fr); }
+  .ab-stats li + li { border-left: 1px solid var(--line); padding-left: 28px; }
+  .ab-stats li + li::before { left: 12px; }
+  .ab-stats b { font-size: 52px; }
+}
+@media (min-width: 1100px) {
+  .ab-values__grid { grid-template-columns: repeat(4, 1fr); }
+  .ab-emirates__grid { grid-template-columns: repeat(7, 1fr); }
+}

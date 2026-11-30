@@ -13,7 +13,7 @@ const NAV_LINKS = [
   { href: '/pricing/', label: 'Packages' },
   { href: '/recently-inspected/', label: 'Recently Inspected Cars' },
   { href: '/faq/', label: 'FAQs' },
-  { href: '/about', label: 'About Us' },
+  { href: '/about/', label: 'About Us' },
 ] as const
 
 export function Navbar() {
