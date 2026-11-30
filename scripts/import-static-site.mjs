@@ -11,9 +11,13 @@
 //        - canonical/og URLs from /book-inspection/... to the root domain
 //        - internal links and asset paths to absolute (/pricing/, /assets/...),
 //          with trailing slashes to match how Netlify serves the folders
-//        - adds an "About Us" link (to the Next.js page at app/about) to the desktop nav and mobile menu
+//        - adds an "About Us" link (/about/) to the desktop nav and mobile menu
 //        - removes the hard-coded GTM container tag (Netlify injects the real one)
-//   4. Writes static-site/pages.json, which next.config.ts reads to route
+//   4. Builds public/about/index.html inside the client's page shell (SHELL_PAGE):
+//      his header, menu, footer, dialogs and scripts, with static-site/about.main.html
+//      as the content, his "Brands we inspect" and final call-to-action sections
+//      lifted from the home page, and static-site/about.css for the About-only blocks.
+//   5. Writes static-site/pages.json, which next.config.ts reads to route
 //      /<page> to public/<page>/index.html.
 
 import fs from 'node:fs'
@@ -46,8 +50,10 @@ const pages = fs
   .filter((d) => d.isDirectory() && fs.existsSync(path.join(SRC, d.name, 'index.html')))
   .map((d) => d.name)
   .sort()
-if (pages.includes('about')) fail('The zip now has its own about/ page, which would clash with the Next.js About page (app/about). Decide which to keep first.')
-const allPages = pages
+if (pages.includes('about')) fail('The zip now has its own about/ page, which would clash with ours (static-site/about.main.html). Decide which to keep first.')
+const SHELL_PAGE = 'how-it-works'
+if (!pages.includes(SHELL_PAGE)) fail(`Shell page ${SHELL_PAGE}/ is missing from the zip; pick another subpage for SHELL_PAGE.`)
+const allPages = [...pages, 'about']
 
 // ---- 1. clean the previous import --------------------------------------------
 const previous = fs.existsSync(MANIFEST) ? JSON.parse(fs.readFileSync(MANIFEST, 'utf8')).pages : []
@@ -75,6 +81,8 @@ if (fs.existsSync(configJs)) {
     ),
   )
 }
+
+fs.copyFileSync(path.join(EXTRAS, 'about.css'), path.join(PUBLIC, 'assets', 'css', 'about.css'))
 
 // ---- 3. pages ----------------------------------------------------------------
 const pageAlt = allPages.join('|')
@@ -120,14 +128,14 @@ function transform(html, file) {
   html = mustReplace(
     html,
     /(<nav class="top__nav"[\s\S]*?)(\n\s*<\/nav>)/,
-    `$1\n          <a href="/about">About Us</a>$2`,
+    `$1\n          <a href="/about/">About Us</a>$2`,
     'the desktop nav (nav.top__nav)',
     file,
   )
   html = mustReplace(
     html,
     /(<nav class="menu__nav"[\s\S]*?)(\n\s*<\/nav>)/,
-    `$1\n        <a href="/about"\n          ><svg class="i"><use href="#i-shield" /></svg>About Us<svg class="i">\n            <use href="#i-chev-r" /></svg\n        ></a>$2`,
+    `$1\n        <a href="/about/"\n          ><svg class="i"><use href="#i-shield" /></svg>About Us<svg class="i">\n            <use href="#i-chev-r" /></svg\n        ></a>$2`,
     'the mobile menu (nav.menu__nav)',
     file,
   )
@@ -146,8 +154,39 @@ for (const p of pages) {
   write(`${p}/index.html`, transform(fs.readFileSync(path.join(SRC, p, 'index.html'), 'utf8'), `${p}/index.html`))
 }
 
-// ---- 4. manifest -------------------------------------------------------------
+// ---- 4. about page -----------------------------------------------------------
+let about = transform(fs.readFileSync(path.join(SRC, SHELL_PAGE, 'index.html'), 'utf8'), `${SHELL_PAGE} (about shell)`)
+const aboutTitle = 'About Us: Independent Car Inspectors Across the UAE | Crescent Car Check'
+const aboutDesc =
+  'Crescent Car Check is an independent pre-purchase car inspection service across all 7 emirates. Meet our inspectors, our values and why we started.'
+about = mustReplace(about, /<title>[\s\S]*?<\/title>/, `<title>${aboutTitle}</title>`, '<title>', 'about')
+about = mustReplace(about, /(<meta\s+name="description"\s+content=")[^"]*(")/, `$1${aboutDesc}$2`, 'meta description', 'about')
+about = mustReplace(about, /(<meta\s+property="og:title"\s+content=")[^"]*(")/, `$1${aboutTitle}$2`, 'og:title', 'about')
+about = mustReplace(about, /(<meta\s+property="og:description"\s+content=")[^"]*(")/, `$1${aboutDesc}$2`, 'og:description', 'about')
+about = about.replaceAll(`${DOMAIN}/${SHELL_PAGE}/`, `${DOMAIN}/about/`)
+about = about.replace(/ class="is-active" aria-current="page"/g, '')
+about = about.replace(/<a href="\/about\/"/g, '<a href="/about/" class="is-active" aria-current="page"')
+about = mustReplace(
+  about,
+  /(<link rel="stylesheet" href="\/assets\/css\/style\.css[^"]*" \/>)/,
+  '$1\n    <link rel="stylesheet" href="/assets/css/about.css" />',
+  'the style.css <link>',
+  'about',
+)
+const brands = home.match(/\n\s*<!-- \d+\. BRANDS WE INSPECT -->[\s\S]*?<section\s+class="sec paper brands"[\s\S]*?<\/section>/)
+if (!brands) fail('index.html: couldn\'t find the "Brands we inspect" section to reuse on About.')
+const final = home.match(/<section class="final">[\s\S]*?<\/section>/)
+if (!final) fail('index.html: couldn\'t find the final call-to-action section to reuse on About.')
+const aboutMain = fs
+  .readFileSync(path.join(EXTRAS, 'about.main.html'), 'utf8')
+  .replace('<!-- BRANDS -->', brands[0].trim())
+  .replace('<!-- FINAL -->', final[0])
+about = mustReplace(about, /    <main id="top">[\s\S]*?<\/main>\n?/, aboutMain, '<main id="top">', 'about')
+if (about.includes('<!-- BRANDS -->') || about.includes('<!-- FINAL -->')) fail('about: a placeholder was not filled.')
+write('about/index.html', about)
+
+// ---- 5. manifest -------------------------------------------------------------
 fs.writeFileSync(MANIFEST, JSON.stringify({ source: path.relative(ROOT, SRC), pages: allPages }, null, 2) + '\n')
 
-console.log(`✓ Imported ${pages.length + 1} client pages into public/`)
+console.log(`✓ Imported ${pages.length + 1} client pages + about into public/`)
 console.log(`  routes: / ${allPages.map((p) => '/' + p).join(' ')}`)

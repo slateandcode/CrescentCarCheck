@@ -23,7 +23,7 @@ const SERVICES = [
 ]
 
 const COMPANY = [
-  { href: '/about', label: 'About Us' },
+  { href: '/about/', label: 'About Us' },
   { href: '/how-it-works/', label: 'How It Works' },
   { href: '/#contact', label: 'Contact' },
 ]
