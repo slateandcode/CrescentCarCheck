@@ -53,6 +53,22 @@
     burger.addEventListener('click', () => burger.setAttribute('aria-expanded', 'true'));
   }
 
+  // WhatsApp buttons must open the details form first. Their real link is kept in data-wa-href, so
+  // right-click, "open in new tab", Ctrl/Cmd-click, middle-click and long-press can't skip the form.
+  // A new tab opened anyway lands on #whatsapp, which opens the form (see openWaForm below).
+  $$('a[href^="https://wa.me/"]:not([data-direct])').forEach((a) => {
+    a.dataset.waHref = a.getAttribute('href');
+    a.setAttribute('href', '#whatsapp');
+    a.removeAttribute('target');
+    a.addEventListener('contextmenu', (e) => e.preventDefault());
+    a.addEventListener('auxclick', (e) => {
+      if (e.button !== 1) return;
+      e.preventDefault();
+      promoDone();
+      openWaForm(a);
+    });
+  });
+
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[href]');
     if (!a) return;
@@ -62,7 +78,11 @@
     // A link inside the drawer closes it first; the page then scrolls to the section.
     if (menu && menu.open && menu.contains(a)) menu.close();
 
-    if (href.indexOf('https://wa.me/') === 0) {
+    if (a.dataset.waHref) {
+      e.preventDefault();
+      promoDone();
+      openWaForm(a);
+    } else if (href.indexOf('https://wa.me/') === 0) {
       promoDone();
       if (!a.hasAttribute('data-direct')) {
         e.preventDefault();
@@ -416,7 +436,7 @@
     if (openDialog) openDialog.close();
 
     waCta = a.dataset.cta || 'unknown';
-    waIntro = new URL(a.href).searchParams.get('text') || '';
+    waIntro = new URL(a.dataset.waHref || a.href).searchParams.get('text') || '';
 
     // Anything already typed into the contact form carries over.
     if (form) {
@@ -430,6 +450,13 @@
     waDone.hidden = true;
     waDialog.showModal();
     track('whatsapp_form_open', { cta_location: waCta });
+  }
+
+  // Someone opened a WhatsApp button in a new tab: show the form there instead of skipping it.
+  if (location.hash === '#whatsapp') {
+    history.replaceState(null, '', location.pathname + location.search);
+    const first = $('a[data-wa-href]');
+    openWaForm({ dataset: { cta: 'new-tab', waHref: first ? first.dataset.waHref : 'https://wa.me/' + cfg.whatsapp } });
   }
 
   waForm.addEventListener('submit', (e) => {
