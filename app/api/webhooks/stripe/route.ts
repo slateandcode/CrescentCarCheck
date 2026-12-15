@@ -10,8 +10,9 @@ import {
   markBookingRefunded,
   rowToRecord,
 } from '@/lib/availability'
-import { notifyLatePaymentRefund, notifyPaidBooking } from '@/lib/email'
+import { notifyLatePaymentRefund, notifyPaidBooking, notifyUnrecordedRefund } from '@/lib/email'
 import { commitLinkPayment, confirmBalancePaid, pingDispatch } from '@/lib/pay-link'
+import { recordStripeRefund } from '@/lib/refunds'
 import { createTentativeHold } from '@/lib/calendar'
 import type { Booking } from '@/types/booking'
 
@@ -31,6 +32,9 @@ import type { Booking } from '@/types/booking'
  *   HOLD_MINUTES first — see the async_payment_succeeded handler for why.
  * - checkout.session.expired / payment_intent.payment_failed → booking cancelled,
  *   freeing the window.
+ * - charge.refunded → a refund made in Stripe itself is recorded on the booking, so
+ *   it stops counting as revenue (lib/refunds.ts). The endpoint must be subscribed
+ *   to this event in Stripe → Developers → Webhooks.
  *
  * Idempotent: the paid/cancelled transitions only fire on a still-pending hold
  * (conditional DB update), so repeated deliveries safely no-op and never send
@@ -126,6 +130,11 @@ export async function POST(req: Request) {
         // Abandoned holds are freed by checkout.session.expired + the 30-minute
         // hold sweep instead, so no cancellation is needed here.
         break
+      case 'charge.refunded': {
+        const r = await recordStripeRefund(event.data.object)
+        if (r.outcome === 'needs_review') await notifyUnrecordedRefund(r.bookingId, r.refundedAed)
+        break
+      }
       default:
         // Unhandled event types are acknowledged so Stripe stops retrying.
         break
@@ -281,14 +290,17 @@ async function handleLinkPayment(session: Stripe.Checkout.Session): Promise<void
     return
   }
 
-  await stripe.paymentIntents.capture(paymentIntentId, {}, { idempotencyKey: `link-capture-${paymentIntentId}` })
-  if (result === 'ok') {
-    const row = await getBookingById(bookingId)
-    if (row) {
-      const amountPaid = typeof session.amount_total === 'number' ? session.amount_total / 100 : rowToRecord(row as Booking).totalPrice
-      await notifyPaidBooking(rowToRecord(row as Booking), { amountPaid, discount: 0 })
-    }
-    // Dispatch now rather than on the admin app's next page load.
-    await pingDispatch()
+  // No fixed idempotency key: Stripe replays a stored 500 for a repeated key, so a
+  // capture that failed once would keep failing. An intent can only be captured once.
+  await stripe.paymentIntents.capture(paymentIntentId)
+  // Reached once per payment: a later delivery finds the intent captured and stops
+  // above. That includes the retry after a capture that failed the first time (the
+  // booking then reads 'already_paid'), whose emails haven't gone out yet.
+  const row = await getBookingById(bookingId)
+  if (row) {
+    const amountPaid = typeof session.amount_total === 'number' ? session.amount_total / 100 : rowToRecord(row as Booking).totalPrice
+    await notifyPaidBooking(rowToRecord(row as Booking), { amountPaid, discount: 0 })
   }
+  // Dispatch now rather than on the admin app's next page load.
+  await pingDispatch()
 }

@@ -253,6 +253,35 @@ export async function notifyLatePaymentRefund(
   }
 }
 
+/**
+ * Owner alert for a refund the dashboard can't show as one figure: part of a
+ * deposit booking whose balance is also paid (lib/refunds.ts). The booking still
+ * counts at its full price, so a person has to know. Best-effort — never throws.
+ */
+export async function notifyUnrecordedRefund(bookingId: string, refundedAed: number): Promise<void> {
+  if (!isResendConfigured() || !OWNER_EMAIL) {
+    console.warn('[email] not configured — refund alert skipped', { bookingId })
+    return
+  }
+  try {
+    await sendEmail({
+      from: fromAddress(),
+      to: OWNER_EMAIL,
+      subject: `ACTION: part refund on ${bookingId} (${aed(refundedAed)})`,
+      html: layout(
+        'Part of a booking was refunded',
+        `<p style="font-size:14px;color:#3f3f46;margin:0;">
+           ${aed(refundedAed)} was refunded in Stripe on booking <strong>${esc(bookingId)}</strong>, which was paid as a
+           deposit plus a balance. The dashboard still counts the booking at its full price, so take this off when you
+           check the month&rsquo;s revenue.
+         </p>`,
+      ),
+    })
+  } catch (err) {
+    console.error('[email] refund alert failed', err)
+  }
+}
+
 export interface ContactMessage {
   name: string
   email: string
