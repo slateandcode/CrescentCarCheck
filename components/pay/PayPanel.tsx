@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { CheckCircle2, Clock, Landmark, MessageCircle, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
-import { LocationMap } from '@/components/checkout/LocationMap'
+import { mapsLinkIn } from '@/lib/maps-link'
 import type { PayLink } from '@/lib/pay-link'
 
 const WHATSAPP = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '971588425010'
@@ -19,8 +19,8 @@ const CARD = 'rounded-card-lg border border-light-border bg-light-card p-6'
 
 /**
  * Everything the customer does on their booking link, one state at a time:
- * pay (or pay the deposit) · pick another time · share the exact pin and the
- * seller's number · pay the balance · done.
+ * pay (or pay the deposit) · pick another time · share the Google Maps link and
+ * the seller's number (only what staff didn't already have) · pay the balance · done.
  */
 export function PayPanel({ link, alternatives, justPaid }: { link: PayLink; alternatives: Alt[]; justPaid: boolean }) {
   const router = useRouter()
@@ -89,7 +89,7 @@ export function PayPanel({ link, alternatives, justPaid }: { link: PayLink; alte
               {link.pin_received !== false && (
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden />
-                  Exact location pin received
+                  Exact location received
                 </li>
               )}
             </ul>
@@ -266,66 +266,58 @@ function NewTime({ link, alternatives, onDone }: { link: PayLink; alternatives: 
   )
 }
 
+const INPUT = 'mt-1.5 w-full rounded-input border border-light-border bg-light-card px-4 py-3 text-base text-light-text outline-none focus:border-accent'
+
 function DetailsForm({ link, onDone }: { link: PayLink; onDone: () => void }) {
-  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null)
-  const [address, setAddress] = useState('')
-  const [mapsLink, setMapsLink] = useState('')
-  const [seller, setSeller] = useState('')
+  // Only what we don't have yet (both, if the booking somehow has both but was never marked complete).
+  const complete = Boolean(link.location_url && link.seller_phone)
+  const askLocation = !link.location_url || complete
+  const askSeller = !link.seller_phone || complete
+  const [mapsLink, setMapsLink] = useState(complete ? (link.location_url ?? '') : '')
+  const [seller, setSeller] = useState(complete ? (link.seller_phone ?? '') : '')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const save = async () => {
-    setPending(true)
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (pending) return
     setError(null)
+    if (askLocation && !mapsLinkIn(mapsLink)) return setError('That isn’t a Google Maps link. In Google Maps tap Share, then Copy link.')
+    setPending(true)
     try {
       const res = await fetch(`/api/pay/${encodeURIComponent(link.id)}/details`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ sellerPhone: seller, locationUrl: mapsLink, lat: coords?.lat ?? null, lng: coords?.lng ?? null, address }),
+        body: JSON.stringify({ sellerPhone: askSeller ? seller : '', locationUrl: askLocation ? mapsLink : '' }),
       })
       const body = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string }
       if (!res.ok || !body.ok) throw new Error(body.error || 'Could not save the details.')
       onDone()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save the details.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the details.')
     } finally {
       setPending(false)
     }
   }
 
   return (
-    <div className={CARD}>
-      <p className="text-light-text text-lg font-bold">Where exactly is the car?</p>
-      <p className="text-light-text-secondary mt-1 text-sm">Drop the pin on the car — or paste a Google Maps link below.</p>
-      <div className="mt-4">
-        <LocationMap
-          onChange={(c, addr) => {
-            setCoords(c)
-            setAddress(addr)
-          }}
-        />
-      </div>
-      <label className="mt-4 block text-sm">
-        <span className="text-light-text font-semibold">Google Maps link (optional)</span>
-        <input
-          value={mapsLink}
-          onChange={(e) => setMapsLink(e.target.value)}
-          placeholder="https://maps.app.goo.gl/…"
-          className="mt-1.5 w-full rounded-input border border-light-border bg-light-card px-4 py-3 text-light-text outline-none focus:border-accent"
-        />
-      </label>
-      <label className="mt-4 block text-sm">
-        <span className="text-light-text font-semibold">Seller or showroom phone number</span>
-        <input
-          value={seller}
-          onChange={(e) => setSeller(e.target.value)}
-          inputMode="tel"
-          placeholder="+971 55 123 4567"
-          className="mt-1.5 w-full rounded-input border border-light-border bg-light-card px-4 py-3 text-light-text outline-none focus:border-accent"
-        />
-        <span className="text-light-text-muted mt-1 block text-xs">So our inspector can reach whoever has the car on the day.</span>
-      </label>
-      <Button className="mt-5" size="lg" fullWidth loading={pending} disabled={(!coords && !mapsLink.trim()) || !seller.trim()} onClick={save}>
+    <form onSubmit={save} className={CARD}>
+      <p className="text-light-text text-lg font-bold">{askLocation ? 'Where exactly is the car?' : 'Who has the car?'}</p>
+      {askLocation && (
+        <label className="mt-4 block text-sm">
+          <span className="text-light-text font-semibold">Google Maps link</span>
+          <input value={mapsLink} onChange={(e) => setMapsLink(e.target.value)} inputMode="url" autoCapitalize="none" autoCorrect="off" placeholder="https://maps.app.goo.gl/…" className={INPUT} />
+          <span className="text-light-text-muted mt-1 block text-xs">In Google Maps, open the place, tap Share, then Copy link. Or ask the seller to send you theirs.</span>
+        </label>
+      )}
+      {askSeller && (
+        <label className="mt-4 block text-sm">
+          <span className="text-light-text font-semibold">Seller or showroom phone number</span>
+          <input value={seller} onChange={(e) => setSeller(e.target.value)} inputMode="tel" placeholder="+971 55 123 4567" className={INPUT} />
+          <span className="text-light-text-muted mt-1 block text-xs">So our inspector can reach whoever has the car on the day.</span>
+        </label>
+      )}
+      <Button type="submit" className="mt-5" size="lg" fullWidth loading={pending} disabled={(askLocation && !mapsLink.trim()) || (askSeller && !seller.trim())}>
         Save details
       </Button>
       {error && (
@@ -333,6 +325,6 @@ function DetailsForm({ link, onDone }: { link: PayLink; onDone: () => void }) {
           {error}
         </p>
       )}
-    </div>
+    </form>
   )
 }

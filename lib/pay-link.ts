@@ -1,5 +1,6 @@
 import { createServerClient, isSupabaseConfigured } from '@/lib/supabase/server'
 import { getStripe } from '@/lib/stripe'
+import { mapsLinkIn } from '@/lib/maps-link'
 
 /**
  * The customer payment link — crescentcarcheck.com/pay/CCB-XXXXXX (server-only).
@@ -13,7 +14,8 @@ import { getStripe } from '@/lib/stripe'
  *                            taken, details needed, balance due, done…)
  *   pay_link_alternatives    nearby free times when the original was taken
  *   pay_link_choose_time     move the SAME booking to one of them (no new hold)
- *   pay_link_submit_details  exact pin + seller / showroom number after paying
+ *   pay_link_submit_details  exact Maps link + seller / showroom number after
+ *                            paying, unless staff already had both
  *   commit_link_payment      the capacity lock, run by the webhook BEFORE the
  *                            card is captured — first to pay wins
  *   confirm_balance_paid     a deposit booking's balance, paid on the same link
@@ -57,6 +59,13 @@ export interface PayLink {
   seller_phone_hint?: string | null
   /** The exact location pin / Maps link was received. */
   pin_received?: boolean
+  /**
+   * The exact spot and the seller's number, when known — typed by staff with the
+   * booking or sent by the customer. Shown on the page so the customer can check
+   * them before paying (Ronit 2026-12-14); with both, nothing is asked after paying.
+   */
+  location_url: string | null
+  seller_phone: string | null
 }
 
 const REF_RE = /^CCB-[A-Z0-9]{6}$/
@@ -76,7 +85,18 @@ export async function getPayLink(ref: string): Promise<PayLink | null> {
   }
   const row = data as PayLink | { state: 'not_found' } | null
   if (!row || row.state === 'not_found') return null
-  return row as PayLink
+  return { ...(row as PayLink), ...(await knownDetails(ref)) }
+}
+
+/** The RPC doesn't return these two; a failed read only means the page asks for them. */
+async function knownDetails(ref: string): Promise<Pick<PayLink, 'location_url' | 'seller_phone'>> {
+  const { data, error } = await db().from('bookings').select('location_url, location_lat, location_lng, seller_phone').eq('id', ref).maybeSingle()
+  if (error) console.error('[pay-link] details read failed', { ref }, error)
+  const b = data as { location_url: string | null; location_lat: number | null; location_lng: number | null; seller_phone: string | null } | null
+  return {
+    location_url: mapsLinkIn(b?.location_url) ?? (b?.location_lat != null && b.location_lng != null ? `https://www.google.com/maps?q=${b.location_lat},${b.location_lng}` : null),
+    seller_phone: b?.seller_phone?.trim() || null,
+  }
 }
 
 export async function getPayAlternatives(ref: string, limit = 3): Promise<{ inspection_date: string; slot_time: string }[]> {

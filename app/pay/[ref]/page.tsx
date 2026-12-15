@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import type { ReactNode } from 'react'
 import { getPayAlternatives, getPayLink, isPayRef, type PayLink } from '@/lib/pay-link'
 import { PayPanel } from '@/components/pay/PayPanel'
 
@@ -26,15 +27,15 @@ const HEADLINES: Record<PayLink['state'], [string, string]> = {
   available_unreserved: ['Confirm your inspection', 'Your time is still free — pay now to lock it in.'],
   time_taken: ['Pick a new time', 'Your original time was taken before payment. Choose another below — nothing is charged until you pay.'],
   details_needed: ['Payment received — one last step', 'Tell us exactly where the car is and who to call on the day.'],
-  balance_due: ['Pay the balance', 'Your deposit is in. Pay the rest whenever you’re ready.'],
+  balance_due: ['Pay the balance', 'You’re booked — your deposit is in. Pay the rest after the inspection, on this same page.'],
   done: ['You’re all set', 'We’ll confirm the inspector’s arrival time on WhatsApp.'],
 }
 
 /**
  * The customer's booking link (crescentcarcheck.com/pay/CCB-…), sent by staff
  * from the admin app. One link does everything: pay (or pay the deposit), pick
- * another time if the original was taken, then share the exact pin and the
- * seller's number — and later the balance on a deposit booking (v432 / v449).
+ * another time if the original was taken, then share the Google Maps link and
+ * the seller's number unless staff already had them (then they show here) — and later the balance on a deposit booking (v432 / v449).
  */
 export default async function PayPage({ params, searchParams }: { params: Promise<{ ref: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const [{ ref }, sp] = await Promise.all([params, searchParams])
@@ -42,7 +43,9 @@ export default async function PayPage({ params, searchParams }: { params: Promis
   const link = await getPayLink(ref).catch(() => null)
   if (!link) notFound()
   const alternatives = link.state === 'time_taken' ? await getPayAlternatives(ref, 3) : []
-  const [title, sub] = HEADLINES[link.state]
+  const [title, headline] = HEADLINES[link.state]
+  // After paying, only what staff didn't already have is asked.
+  const sub = link.state !== 'details_needed' ? headline : link.location_url && !link.seller_phone ? 'Tell us who to call on the day.' : link.seller_phone && !link.location_url ? 'Tell us exactly where the car is.' : headline
 
   return (
     <>
@@ -70,6 +73,17 @@ export default async function PayPage({ params, searchParams }: { params: Promis
                   <Row k="Originally" v={whenLabel(link.original_inspection_date, link.original_slot_time)} muted />
                 )}
                 <Row k="Where" v={`${link.area}, ${link.emirate}`} />
+                {link.state !== 'cancelled' && link.location_url && (
+                  <Row
+                    k="Exact location"
+                    v={
+                      <a href={link.location_url} target="_blank" rel="noreferrer" className="font-semibold underline underline-offset-4">
+                        Open in Google Maps
+                      </a>
+                    }
+                  />
+                )}
+                {link.state !== 'cancelled' && link.seller_phone && <Row k="Seller’s number" v={<span className="whitespace-nowrap">{link.seller_phone}</span>} />}
                 <Row k="Total" v={`AED ${link.total_aed}`} />
                 {link.deposit_aed != null && (
                   <>
@@ -88,7 +102,7 @@ export default async function PayPage({ params, searchParams }: { params: Promis
   )
 }
 
-function Row({ k, v, muted }: { k: string; v: string; muted?: boolean }) {
+function Row({ k, v, muted }: { k: string; v: ReactNode; muted?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-4">
       <dt className="text-light-text-muted">{k}</dt>
