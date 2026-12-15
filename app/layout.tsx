@@ -1,16 +1,10 @@
 import type { Metadata, Viewport } from 'next'
-import { Inter } from 'next/font/google'
 import { GoogleAnalytics, GoogleTagManager } from '@next/third-parties/google'
 import { Navbar } from '@/components/layout/Navbar'
 import { Footer } from '@/components/layout/Footer'
 import { FloatingContactButtons } from '@/components/layout/WhatsAppButton'
 import './globals.css'
-
-const inter = Inter({
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-inter',
-})
+import './site.css'
 
 export const viewport: Viewport = {
   themeColor: '#0A0A0A',
@@ -102,7 +96,7 @@ const GOOGLE_ADS_INIT = `
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`scroll-smooth ${inter.variable}`} suppressHydrationWarning>
+    <html lang="en" className="scroll-smooth" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: ANIM_GATE_SCRIPT }} />
         {/* Google tag (gtag.js) — plain <script> tags (not next/script) so the

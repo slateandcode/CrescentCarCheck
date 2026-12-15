@@ -16,19 +16,21 @@ function whenLabel(date: string, slot: string): string {
   const [h, m] = slot.split(':').map(Number)
   const h12 = h % 12 === 0 ? 12 : h % 12
   const day = new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
-  return `${day} · ${h12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
+  // Non-breaking spaces: on a narrow phone the line breaks between the date and the time, never inside them.
+  return `${day.replace(/ /g, '\u00a0')} · ${h12}:${String(m).padStart(2, '0')}\u00a0${h < 12 ? 'AM' : 'PM'}`
 }
 
-const HEADLINES: Record<PayLink['state'], [string, string]> = {
-  not_found: ['Booking not found', ''],
-  cancelled: ['This booking was cancelled', 'Message us on WhatsApp and we’ll find you a new time.'],
-  offline: ['Your inspection is booked', 'Nothing to pay online for this booking.'],
-  hold_active: ['Confirm your inspection', 'Your time is reserved — pay now to lock it in.'],
-  available_unreserved: ['Confirm your inspection', 'Your time is still free — pay now to lock it in.'],
-  time_taken: ['Pick a new time', 'Your original time was taken before payment. Choose another below — nothing is charged until you pay.'],
-  details_needed: ['Payment received — one last step', 'Tell us exactly where the car is and who to call on the day.'],
-  balance_due: ['Pay the balance', 'You’re booked — your deposit is in. Pay the rest after the inspection, on this same page.'],
-  done: ['You’re all set', 'We’ll confirm the inspector’s arrival time on WhatsApp.'],
+/** Small line above the title · title · what to do. */
+const HEADLINES: Record<PayLink['state'], [string, string, string]> = {
+  not_found: ['Booking', 'Booking not found', ''],
+  cancelled: ['Booking cancelled', 'This booking was cancelled', 'Message us on WhatsApp and we’ll find you a new time.'],
+  offline: ['Your booking', 'Your inspection is booked', 'Nothing to pay online for this booking.'],
+  hold_active: ['Secure checkout', 'Complete payment', 'Your time is reserved — pay now to lock it in.'],
+  available_unreserved: ['Secure checkout', 'Complete payment', 'Your time is still free — pay now to lock it in.'],
+  time_taken: ['Choose a new time', 'Pick a new time', 'Your original time was taken before payment. Nothing is charged until you pay.'],
+  details_needed: ['Payment received', 'One last step', 'Tell us exactly where the car is and who to call on the day.'],
+  balance_due: ['Deposit paid · you’re booked', 'Pay the balance', 'Pay the rest after the inspection, on this same page.'],
+  done: ['Booking confirmed', 'You’re all set', 'We’ll confirm the inspector’s arrival time on WhatsApp.'],
 }
 
 /**
@@ -43,70 +45,78 @@ export default async function PayPage({ params, searchParams }: { params: Promis
   const link = await getPayLink(ref).catch(() => null)
   if (!link) notFound()
   const alternatives = link.state === 'time_taken' ? await getPayAlternatives(ref, 3) : []
-  const [title, headline] = HEADLINES[link.state]
+  const [kicker, title, headline] = HEADLINES[link.state]
   // After paying, only what staff didn't already have is asked.
   const sub = link.state !== 'details_needed' ? headline : link.location_url && !link.seller_phone ? 'Tell us who to call on the day.' : link.seller_phone && !link.location_url ? 'Tell us exactly where the car is.' : headline
 
+  const moved = link.original_slot_time && link.original_inspection_date && (link.original_slot_time !== link.slot_time || link.original_inspection_date !== link.inspection_date)
+  const spot = link.state !== 'cancelled' ? link.location_url : null
+  const seller = link.state !== 'cancelled' ? link.seller_phone : null
+
+  // When the customer has something to fill in or choose, that comes before the summary.
+  const actFirst = link.state === 'details_needed' || link.state === 'time_taken'
+  const panel = <PayPanel link={link} alternatives={alternatives.map((a) => ({ ...a, label: whenLabel(a.inspection_date, a.slot_time) }))} justPaid={sp.paid === '1'} />
+
   return (
-    <>
-      <section className="bg-background page-header">
-        <div className="container-wide">
-          <div className="max-w-3xl">
-            <p className="text-accent font-semibold text-sm uppercase tracking-wider mb-3">Booking {link.id}</p>
-            <h1 className="text-display-md sm:text-display-lg font-black text-text-primary leading-[1.05] break-words">{title}</h1>
-            {sub && <p className="text-text-secondary text-base md:text-lg mt-5 max-w-2xl leading-relaxed">{sub}</p>}
-          </div>
+    <section className="pay">
+      <div className="pay__card">
+        <header className="pay__head">
+          <p className="pay__kicker">{kicker}</p>
+          <h1 className="pay__title">{title}</h1>
+          {sub && <p className="pay__sub">{sub}</p>}
+        </header>
+        <div className="pay__body">
+          {actFirst && panel}
+          <dl className="pay-tiles">
+            <Tile k="Package" v={link.package_name} />
+            <Tile k="Total" v={`AED ${link.total_aed}`} />
+            <Tile k="Car" v={link.vehicle} />
+            <Tile
+              k="Appointment"
+              v={
+                <>
+                  {whenLabel(link.inspection_date, link.slot_time)}
+                  {moved && (
+                    <small>
+                      was <s>{whenLabel(link.original_inspection_date!, link.original_slot_time!)}</s>
+                    </small>
+                  )}
+                </>
+              }
+            />
+            <Tile k="Area" v={link.area.toLowerCase() === link.emirate.toLowerCase() ? link.emirate : `${link.area}, ${link.emirate}`} />
+            <Tile k="Reference" v={link.id} />
+            {spot && (
+              <Tile
+                k="Exact location"
+                wide={!seller}
+                v={
+                  <a href={spot} target="_blank" rel="noreferrer">
+                    Open in Maps
+                  </a>
+                }
+              />
+            )}
+            {seller && <Tile k="Seller’s number" v={seller} wide={!spot} />}
+            {link.deposit_aed != null && (
+              <>
+                <Tile k="Deposit" v={<>AED {link.deposit_aed}<small>{link.paid_at ? 'Paid' : 'Due now'}</small></>} />
+                <Tile k="Balance" v={<>AED {link.balance_aed ?? 0}<small>{link.balance_paid_at ? 'Paid' : 'After the inspection'}</small></>} />
+              </>
+            )}
+          </dl>
+          {!actFirst && panel}
         </div>
-      </section>
-
-      <section className="bg-light-bg section-padding">
-        <div className="container-wide">
-          <div className="mx-auto grid max-w-4xl grid-cols-1 gap-6 md:grid-cols-[1fr_1.2fr]">
-            <aside className="h-fit rounded-card-lg border border-light-border bg-light-card p-6">
-              <p className="text-light-text-muted text-xs font-semibold uppercase tracking-wider">Your inspection</p>
-              <p className="text-light-text mt-2 text-xl font-bold">
-                {link.package_name} · {link.vehicle}
-              </p>
-              <dl className="mt-4 space-y-3 text-sm">
-                <Row k="When" v={whenLabel(link.inspection_date, link.slot_time)} />
-                {link.original_slot_time && link.original_inspection_date && (link.original_slot_time !== link.slot_time || link.original_inspection_date !== link.inspection_date) && (
-                  <Row k="Originally" v={whenLabel(link.original_inspection_date, link.original_slot_time)} muted />
-                )}
-                <Row k="Where" v={`${link.area}, ${link.emirate}`} />
-                {link.state !== 'cancelled' && link.location_url && (
-                  <Row
-                    k="Exact location"
-                    v={
-                      <a href={link.location_url} target="_blank" rel="noreferrer" className="font-semibold underline underline-offset-4">
-                        Open in Google Maps
-                      </a>
-                    }
-                  />
-                )}
-                {link.state !== 'cancelled' && link.seller_phone && <Row k="Seller’s number" v={<span className="whitespace-nowrap">{link.seller_phone}</span>} />}
-                <Row k="Total" v={`AED ${link.total_aed}`} />
-                {link.deposit_aed != null && (
-                  <>
-                    <Row k="Deposit" v={`AED ${link.deposit_aed}${link.paid_at ? ' · paid' : ' · due now'}`} />
-                    <Row k="Balance" v={`AED ${link.balance_aed ?? 0}${link.balance_paid_at ? ' · paid' : ' · after the inspection'}`} />
-                  </>
-                )}
-              </dl>
-            </aside>
-
-            <PayPanel link={link} alternatives={alternatives.map((a) => ({ ...a, label: whenLabel(a.inspection_date, a.slot_time) }))} justPaid={sp.paid === '1'} />
-          </div>
-        </div>
-      </section>
-    </>
+      </div>
+    </section>
   )
 }
 
-function Row({ k, v, muted }: { k: string; v: ReactNode; muted?: boolean }) {
+function Tile({ k, v, wide }: { k: string; v: ReactNode; wide?: boolean }) {
   return (
-    <div className="flex items-baseline justify-between gap-4">
-      <dt className="text-light-text-muted">{k}</dt>
-      <dd className={muted ? 'text-light-text-muted line-through' : 'text-light-text font-medium text-right'}>{v}</dd>
+    <div className={wide ? 'pay-tile pay-tile--wide' : 'pay-tile'}>
+      <dt>{k}</dt>
+      <dd>{v}</dd>
     </div>
   )
 }

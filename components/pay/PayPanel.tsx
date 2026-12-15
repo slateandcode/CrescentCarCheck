@@ -2,20 +2,25 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { CheckCircle2, Clock, Landmark, MessageCircle, ShieldCheck } from 'lucide-react'
-import { Button } from '@/components/ui/Button'
+import { Check, Loader2, Lock } from 'lucide-react'
+import { WhatsAppGlyph } from '@/components/layout/SocialIcons'
 import { mapsLinkIn } from '@/lib/maps-link'
 import type { PayLink } from '@/lib/pay-link'
 
 const WHATSAPP = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '971588425010'
+
+const CARDS = [
+  ['ApplePay', 'Apple Pay'],
+  ['GooglePay', 'Google Pay'],
+  ['Visa', 'Visa'],
+  ['Mastercard', 'Mastercard'],
+]
 
 interface Alt {
   inspection_date: string
   slot_time: string
   label: string
 }
-
-const CARD = 'rounded-card-lg border border-light-border bg-light-card p-6'
 
 /**
  * Everything the customer does on their booking link, one state at a time:
@@ -46,9 +51,9 @@ export function PayPanel({ link, alternatives, justPaid }: { link: PayLink; alte
 
   if (waitingForWebhook) {
     return (
-      <div className={CARD}>
-        <p className="text-light-text text-lg font-bold">Payment received — finishing up…</p>
-        <p className="text-light-text-secondary mt-2 text-sm leading-relaxed">This takes a few seconds. If your time was taken while you paid, your card won’t be charged and you’ll be able to pick another.</p>
+      <div className="pay-block" role="status">
+        <h2>Payment received — finishing up…</h2>
+        <p>This takes a few seconds. If your time was taken while you paid, your card won’t be charged and you’ll be able to pick another.</p>
       </div>
     )
   }
@@ -60,9 +65,9 @@ export function PayPanel({ link, alternatives, justPaid }: { link: PayLink; alte
       return (
         <>
           {justPaid && gaveUp && (
-            <p className="mb-4 rounded-card border border-light-border bg-light-card px-4 py-3 text-sm text-light-text-secondary">
+            <p className="pay-note">
               We haven’t received your payment confirmation yet. If your card was charged, please don’t pay again — message us on WhatsApp with reference{' '}
-              <span className="font-semibold">{link.id}</span> and we’ll confirm it.
+              <strong>{link.id}</strong> and we’ll confirm it.
             </p>
           )}
           <PayCard link={link} />
@@ -74,65 +79,52 @@ export function PayPanel({ link, alternatives, justPaid }: { link: PayLink; alte
       return <DetailsForm link={link} onDone={() => router.refresh()} />
     case 'done':
       return (
-        <div className={CARD}>
-          <CheckCircle2 className="h-8 w-8 text-success" aria-hidden />
-          <p className="text-light-text mt-3 text-lg font-bold">You’re all set</p>
-          <p className="text-light-text-secondary mt-2 text-sm leading-relaxed">
-            Reference <span className="font-semibold">{link.id}</span>. We’ll confirm the inspector’s arrival time on WhatsApp, and your report arrives the moment the inspection ends.
-          </p>
-          {link.details_submitted_at && (
-            <ul className="text-light-text mt-4 space-y-1.5 text-sm">
-              <li className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden />
-                Seller’s number received{link.seller_phone_hint ? ` (ending ${link.seller_phone_hint})` : ''}
-              </li>
-              {link.pin_received !== false && (
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden />
-                  Exact location received
-                </li>
-              )}
-            </ul>
-          )}
+        <div className="pay-block">
+          <h2>What happens next</h2>
+          <ul className="pay-next">
+            <li>
+              <Check aria-hidden /> We confirm the inspector’s arrival time with you on WhatsApp.
+            </li>
+            <li>
+              <Check aria-hidden /> The inspector checks the car at the seller’s location.
+            </li>
+            <li>
+              <Check aria-hidden /> Your report arrives the moment the inspection ends.
+            </li>
+          </ul>
         </div>
       )
     case 'offline':
       return (
-        <div className={CARD}>
+        <div className="pay-block">
           {link.payment_method === 'bank_transfer' ? (
             <>
-              <Landmark className="h-7 w-7 text-light-text" aria-hidden />
-              <p className="text-light-text mt-3 text-lg font-bold">Pay by bank transfer</p>
-              <p className="text-light-text-secondary mt-2 text-sm leading-relaxed">
-                Transfer <span className="font-semibold">AED {link.total_aed}</span> using <span className="font-semibold">{link.id}</span> as the reference. We confirm your booking as soon as the funds arrive. Need the bank details? Message us on WhatsApp.
+              <h2>Pay by bank transfer</h2>
+              <p>
+                Transfer <strong>AED {link.total_aed}</strong> using <strong>{link.id}</strong> as the reference. We confirm your booking as soon as the funds arrive. Need the bank details? Message us on WhatsApp.
               </p>
             </>
           ) : (
-            <p className="text-light-text-secondary text-sm leading-relaxed">There’s nothing to pay online for this booking — our team has the details.</p>
+            <p>There’s nothing to pay online for this booking — our team has the details.</p>
           )}
-          <WhatsAppLink />
+          <WhatsAppLink id={link.id} />
         </div>
       )
     case 'cancelled':
     default:
       return (
-        <div className={CARD}>
-          <p className="text-light-text-secondary text-sm leading-relaxed">This booking is no longer active.</p>
-          <WhatsAppLink />
+        <div className="pay-block">
+          <p>This booking is no longer active.</p>
+          <WhatsAppLink id={link.id} />
         </div>
       )
   }
 }
 
-function WhatsAppLink() {
+function WhatsAppLink({ id }: { id: string }) {
   return (
-    <a
-      href={`https://wa.me/${WHATSAPP}`}
-      target="_blank"
-      rel="noreferrer"
-      className="text-light-text mt-4 inline-flex items-center gap-2 text-sm font-semibold underline-offset-4 hover:underline"
-    >
-      <MessageCircle className="h-4 w-4" aria-hidden /> Message us on WhatsApp
+    <a href={`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(`Hi Crescent Car Check, I have a question about my booking ${id}.`)}`} target="_blank" rel="noreferrer" className="pay-wa">
+      <WhatsAppGlyph /> Message us on WhatsApp
     </a>
   )
 }
@@ -170,28 +162,37 @@ function PayCard({ link }: { link: PayLink }) {
   }
 
   return (
-    <div className={CARD}>
-      <p className="text-light-text-muted text-xs font-semibold uppercase tracking-wider">Due now</p>
-      <p className="text-light-text mt-1 text-display-sm font-black">AED {link.due_now_aed}</p>
+    <div className="pay-block">
       {link.payment_method === 'deposit' && link.state !== 'balance_due' && (
-        <p className="text-light-text-secondary mt-1 text-sm">Deposit now · the remaining AED {link.balance_aed} is due after the inspection, on this same link.</p>
-      )}
-      {link.state === 'hold_active' && minutes !== null && minutes > 0 && (
-        <p className="text-light-text-secondary mt-3 inline-flex items-center gap-2 text-sm">
-          <Clock className="h-4 w-4" aria-hidden /> Your time is reserved for {minutes} more minute{minutes === 1 ? '' : 's'}.
+        <p className="pay-note" style={{ marginBottom: 16 }}>
+          <strong>Pay AED {link.due_now_aed} now.</strong> The remaining AED {link.balance_aed} is due after the inspection, on this same link.
         </p>
       )}
-      <Button className="mt-5" size="lg" fullWidth loading={pending} onClick={pay}>
+      {link.state === 'hold_active' && minutes !== null && minutes > 0 && (
+        <p className="pay-note" style={{ marginBottom: 16 }}>
+          <strong>
+            Your time is reserved for {minutes} more minute{minutes === 1 ? '' : 's'}.
+          </strong>
+        </p>
+      )}
+      <button type="button" className="pay-btn" disabled={pending} aria-busy={pending} onClick={pay}>
+        {pending && <Loader2 className="animate-spin" aria-hidden />}
         Pay {what} · AED {link.due_now_aed}
-      </Button>
-      <p className="text-light-text-muted mt-3 inline-flex items-center gap-2 text-xs">
-        <ShieldCheck className="h-4 w-4" aria-hidden /> Apple Pay, Google Pay or card — secured by Stripe.
-      </p>
+      </button>
       {error && (
-        <p className="mt-3 rounded-card border border-error/30 bg-error/5 px-4 py-3 text-sm text-error" role="alert">
+        <p className="pay-err" role="alert">
           {error}
         </p>
       )}
+      <div className="pay-cards">
+        {CARDS.map(([file, name]) => (
+          // eslint-disable-next-line @next/next/no-img-element -- small static SVG
+          <img key={file} src={`/assets/img/pay/${file}.svg`} alt={name} width={48} height={31} />
+        ))}
+      </div>
+      <p className="pay-secure">
+        <Lock aria-hidden /> You’ll pay on Stripe’s secure page.
+      </p>
     </div>
   )
 }
@@ -203,10 +204,10 @@ function NewTime({ link, alternatives, onDone }: { link: PayLink; alternatives: 
 
   if (!alternatives.length) {
     return (
-      <div className={CARD}>
-        <p className="text-light-text text-lg font-bold">No free times nearby right now</p>
-        <p className="text-light-text-secondary mt-2 text-sm leading-relaxed">Message us and we’ll find you the next free time. Nothing has been charged.</p>
-        <WhatsAppLink />
+      <div className="pay-block">
+        <h2>No free times nearby right now</h2>
+        <p>Message us and we’ll find you the next free time. Nothing has been charged.</p>
+        <WhatsAppLink id={link.id} />
       </div>
     )
   }
@@ -234,10 +235,10 @@ function NewTime({ link, alternatives, onDone }: { link: PayLink; alternatives: 
   }
 
   return (
-    <div className={CARD}>
-      <p className="text-light-text text-lg font-bold">Closest free times</p>
-      <p className="text-light-text-secondary mt-1 text-sm">Tap a time to move your booking there — nothing is charged until you pay.</p>
-      <div className="mt-4 space-y-2">
+    <div className="pay-block">
+      <h2>Closest free times</h2>
+      <p>Tap a time to move your booking there.</p>
+      <div className="pay-times">
         {alternatives.map((a) => {
           const v = `${a.inspection_date}|${a.slot_time}`
           return (
@@ -246,27 +247,25 @@ function NewTime({ link, alternatives, onDone }: { link: PayLink; alternatives: 
               type="button"
               disabled={pending !== null}
               onClick={() => save(a, false)}
-              className="border-light-border bg-light-card text-light-text flex w-full items-center justify-between rounded-card border px-4 py-3 text-left text-sm font-semibold transition-colors hover:border-accent/50 disabled:opacity-60"
             >
               {a.label}
-              <span className="text-light-text-muted text-xs font-medium">{pending === v ? 'Saving…' : 'Choose'}</span>
+              <span>{pending === v ? 'Saving…' : 'Choose'}</span>
             </button>
           )
         })}
       </div>
-      <Button className="mt-5" size="lg" fullWidth loading={pending === 'flex'} disabled={pending !== null} onClick={() => save(alternatives[0], true)}>
-        I’m flexible — continue with the closest time
-      </Button>
+      <button type="button" className="pay-btn" disabled={pending !== null} aria-busy={pending === 'flex'} onClick={() => save(alternatives[0], true)}>
+        {pending === 'flex' && <Loader2 className="animate-spin" aria-hidden />}
+        I’m flexible — take the closest time
+      </button>
       {error && (
-        <p className="mt-3 rounded-card border border-error/30 bg-error/5 px-4 py-3 text-sm text-error" role="alert">
+        <p className="pay-err" role="alert">
           {error}
         </p>
       )}
     </div>
   )
 }
-
-const INPUT = 'mt-1.5 w-full rounded-input border border-light-border bg-light-card px-4 py-3 text-base text-light-text outline-none focus:border-accent'
 
 function DetailsForm({ link, onDone }: { link: PayLink; onDone: () => void }) {
   // Only what we don't have yet (both, if the booking somehow has both but was never marked complete).
@@ -301,30 +300,30 @@ function DetailsForm({ link, onDone }: { link: PayLink; onDone: () => void }) {
   }
 
   return (
-    <form onSubmit={save} className={CARD}>
-      <p className="text-light-text text-lg font-bold">{askLocation ? 'Where exactly is the car?' : 'Who has the car?'}</p>
+    <form onSubmit={save} className="pay-block pay-form">
       {askLocation && (
-        <label className="mt-4 block text-sm">
-          <span className="text-light-text font-semibold">Google Maps link</span>
-          <input value={mapsLink} onChange={(e) => setMapsLink(e.target.value)} inputMode="url" autoCapitalize="none" autoCorrect="off" placeholder="https://maps.app.goo.gl/…" className={INPUT} />
-          <span className="text-light-text-muted mt-1 block text-xs">In Google Maps, open the place, tap Share, then Copy link. Or ask the seller to send you theirs.</span>
+        <label className="pay-field">
+          <span>Google Maps link</span>
+          <input value={mapsLink} onChange={(e) => setMapsLink(e.target.value)} inputMode="url" autoCapitalize="none" autoCorrect="off" placeholder="https://maps.app.goo.gl/…" />
+          <small>Open the car’s location in Google Maps, tap Share, then Copy link. Or ask the seller to send you theirs.</small>
         </label>
       )}
       {askSeller && (
-        <label className="mt-4 block text-sm">
-          <span className="text-light-text font-semibold">Seller or showroom phone number</span>
-          <input value={seller} onChange={(e) => setSeller(e.target.value)} inputMode="tel" placeholder="+971 55 123 4567" className={INPUT} />
-          <span className="text-light-text-muted mt-1 block text-xs">So our inspector can reach whoever has the car on the day.</span>
+        <label className="pay-field">
+          <span>Seller or showroom phone number</span>
+          <input value={seller} onChange={(e) => setSeller(e.target.value)} inputMode="tel" autoComplete="off" placeholder="+971 55 123 4567" />
+          <small>So our inspector can reach whoever has the car on the day.</small>
         </label>
       )}
-      <Button type="submit" className="mt-5" size="lg" fullWidth loading={pending} disabled={(askLocation && !mapsLink.trim()) || (askSeller && !seller.trim())}>
-        Save details
-      </Button>
       {error && (
-        <p className="mt-3 rounded-card border border-error/30 bg-error/5 px-4 py-3 text-sm text-error" role="alert">
+        <p className="pay-err" role="alert">
           {error}
         </p>
       )}
+      <button type="submit" className="pay-btn" disabled={pending || (askLocation && !mapsLink.trim()) || (askSeller && !seller.trim())} aria-busy={pending}>
+        {pending && <Loader2 className="animate-spin" aria-hidden />}
+        Save details
+      </button>
     </form>
   )
 }

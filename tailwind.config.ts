@@ -40,7 +40,7 @@ const config: Config = {
         'warning-muted': 'rgba(245,158,11,0.1)',
       },
       fontFamily: {
-        sans: ['var(--font-inter)', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        sans: ['Archivo', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
       },
       fontSize: {
         'display-2xl': ['5rem', { lineHeight: '1', letterSpacing: '-0.03em', fontWeight: '800' }],
