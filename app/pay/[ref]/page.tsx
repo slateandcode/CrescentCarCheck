@@ -84,20 +84,23 @@ export default async function PayPage({ params, searchParams }: { params: Promis
                 </>
               }
             />
-            <Tile k="Area" v={link.area.toLowerCase() === link.emirate.toLowerCase() ? link.emirate : `${link.area}, ${link.emirate}`} />
-            <Tile k="Reference" v={link.id} />
+            {/* With the exact spot known the area is left out: it can be a guess from the pin (Ronit, 2026-12-15). */}
+            {!spot && <Tile k="Area" v={link.area.toLowerCase() === link.emirate.toLowerCase() ? link.emirate : `${link.area}, ${link.emirate}`} />}
+            <Tile k="Reference" v={link.id} wide={Boolean(spot) && !seller} />
+            {seller && <Tile k="Seller’s number" v={seller} wide={!spot} />}
             {spot && (
               <Tile
                 k="Exact location"
-                wide={!seller}
+                wide
                 v={
                   <a href={spot} target="_blank" rel="noreferrer">
                     Open in Maps
+                    {/* The link itself, so the customer sees it is the one they sent. */}
+                    <small className="pay-tile__link">{spot.replace(/^https:\/\/(www\.)?/, '')}</small>
                   </a>
                 }
               />
             )}
-            {seller && <Tile k="Seller’s number" v={seller} wide={!spot} />}
             {link.deposit_aed != null && (
               <>
                 <Tile k="Deposit" v={<>AED {link.deposit_aed}<small>{link.paid_at ? 'Paid' : 'Due now'}</small></>} />

@@ -179,7 +179,8 @@ export async function createPayCheckout(link: PayLink, appUrl: string) {
           unit_amount: toFils(link.due_now_aed),
           product_data: {
             name: `Crescent Car Check - ${link.package_name} ${label}`,
-            description: `${link.vehicle} · ${link.area}, ${link.emirate}`,
+            // The area can be a guess from the pin, so it is named only while there is no exact spot.
+            description: link.location_url ? `${link.vehicle} · ${link.emirate}` : `${link.vehicle} · ${link.area}, ${link.emirate}`,
           },
         },
       },

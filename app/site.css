@@ -84,6 +84,7 @@ html:has(.site-menu[open]) { overflow: hidden; }
 .pay-tile dd { margin-top: 2px; font-size: 15.5px; font-weight: 700; line-height: 1.3; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .pay-tile small { display: block; font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--paper-muted); }
 .pay-tile s { font-weight: 500; }
+.pay-tile a .pay-tile__link { display: -webkit-box; margin-top: 4px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .pay-tile a { text-decoration: underline; text-decoration-color: var(--sun); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 
 .pay-block h2 { font-size: 20px; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; }
