@@ -1,3 +1,4 @@
+import { formatCurrency } from '@/lib/utils'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import type { ReactNode } from 'react'
@@ -69,7 +70,7 @@ export default async function PayPage({ params, searchParams }: { params: Promis
           {actFirst && panel}
           <dl className="pay-tiles">
             <Tile k="Package" v={link.package_name} />
-            <Tile k="Total" v={`AED ${link.total_aed}`} />
+            <Tile k="Total" v={formatCurrency(link.total_aed)} />
             <Tile k="Car" v={link.vehicle} />
             <Tile
               k="Appointment"
@@ -103,11 +104,12 @@ export default async function PayPage({ params, searchParams }: { params: Promis
             )}
             {link.deposit_aed != null && (
               <>
-                <Tile k="Deposit" v={<>AED {link.deposit_aed}<small>{link.paid_at ? 'Paid' : 'Due now'}</small></>} />
-                <Tile k="Balance" v={<>AED {link.balance_aed ?? 0}<small>{link.balance_paid_at ? 'Paid' : 'After the inspection'}</small></>} />
+                <Tile k="Deposit" v={<>{formatCurrency(link.deposit_aed ?? 0)}<small>{link.paid_at ? 'Paid' : 'Due now'}</small></>} />
+                <Tile k="Balance" v={<>{formatCurrency(link.balance_aed ?? 0)}<small>{link.balance_paid_at ? 'Paid' : 'After the inspection'}</small></>} />
               </>
             )}
           </dl>
+          {link.supercar && (link.state === 'hold_active' || link.state === 'available_unreserved') && <p className="pay-visit">Allow about 2 hours with the inspector at the car.</p>}
           {!actFirst && panel}
         </div>
       </div>

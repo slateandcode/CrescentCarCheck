@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ComponentType } from 'react'
+import { formatCurrency } from '@/lib/utils'
 import { useRouter } from 'next/navigation'
 import { Check, Loader2, Lock } from 'lucide-react'
 import { WhatsAppGlyph } from '@/components/layout/SocialIcons'
@@ -92,6 +93,13 @@ export function PayPanel({ link, alternatives, justPaid }: { link: PayLink; alte
               <Check aria-hidden /> Your report arrives the moment the inspection ends.
             </li>
           </ul>
+          <p className="pay-fine" style={{ marginTop: 22 }}>
+            Your booking is subject to our{' '}
+            <a href="/terms" target="_blank" rel="noopener">
+              Terms and Conditions
+            </a>
+            .
+          </p>
         </div>
       )
     case 'offline':
@@ -101,7 +109,7 @@ export function PayPanel({ link, alternatives, justPaid }: { link: PayLink; alte
             <>
               <h2>Pay by bank transfer</h2>
               <p>
-                Transfer <strong>AED {link.total_aed}</strong> using <strong>{link.id}</strong> as the reference. We confirm your booking as soon as the funds arrive. Need the bank details? Message us on WhatsApp.
+                Transfer <strong>{formatCurrency(link.total_aed)}</strong> using <strong>{link.id}</strong> as the reference. We confirm your booking as soon as the funds arrive. Need the bank details? Message us on WhatsApp.
               </p>
             </>
           ) : (
@@ -126,6 +134,38 @@ function WhatsAppLink({ id }: { id: string }) {
     <a href={`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(`Hi Crescent Car Check, I have a question about my booking ${id}.`)}`} target="_blank" rel="noreferrer" className="pay-wa">
       <WhatsAppGlyph /> Message us on WhatsApp
     </a>
+  )
+}
+
+/** The small print above Pay. The terms open on top, so the customer never leaves the payment. */
+function PayTerms({ supercar }: { supercar: boolean }) {
+  const [Window, setWindow] = useState<ComponentType<{ onClose: () => void }> | null>(null)
+  const open = async (e: React.MouseEvent) => {
+    e.preventDefault()
+    try {
+      const { default: Dialog } = await import('@/components/terms/TermsDialog')
+      setWindow(() => Dialog)
+    } catch {
+      // The text didn't load (weak signal): the page has it too.
+      window.location.href = '/terms'
+    }
+  }
+  return (
+    <>
+      {supercar && (
+        <p className="pay-fine">
+          Luxury cars, supercars and hypercars often restrict full OBD scanning to dealership-level scanners, which are not part of our service. Any system we cannot scan is noted in your report. See clause 7 of our terms.
+        </p>
+      )}
+      <p className="pay-fine">
+        By paying, you confirm that you have read and agreed to our{' '}
+        <a href="/terms" onClick={open}>
+          Terms and Conditions
+        </a>
+        .
+      </p>
+      {Window && <Window onClose={() => setWindow(null)} />}
+    </>
   )
 }
 
@@ -165,7 +205,7 @@ function PayCard({ link }: { link: PayLink }) {
     <div className="pay-block">
       {link.payment_method === 'deposit' && link.state !== 'balance_due' && (
         <p className="pay-note" style={{ marginBottom: 16 }}>
-          <strong>Pay AED {link.due_now_aed} now.</strong> The remaining AED {link.balance_aed} is due after the inspection, on this same link.
+          <strong>Pay {formatCurrency(link.due_now_aed)} now.</strong> The remaining {formatCurrency(link.balance_aed ?? 0)} is due after the inspection, on this same link.
         </p>
       )}
       {link.state === 'hold_active' && minutes !== null && minutes > 0 && (
@@ -175,9 +215,10 @@ function PayCard({ link }: { link: PayLink }) {
           </strong>
         </p>
       )}
+      <PayTerms supercar={link.supercar} />
       <button type="button" className="pay-btn" disabled={pending} aria-busy={pending} onClick={pay}>
         {pending && <Loader2 className="animate-spin" aria-hidden />}
-        Pay {what} · AED {link.due_now_aed}
+        Pay {what} · {formatCurrency(link.due_now_aed)}
       </button>
       {error && (
         <p className="pay-err" role="alert">

@@ -39,6 +39,8 @@ export interface PayLink {
   id: string
   customer_first_name: string
   package_name: string
+  /** A Supercar booking: longer visit, and the scanner note above Pay. */
+  supercar: boolean
   vehicle: string
   inspection_date: string
   slot_time: string
@@ -88,12 +90,13 @@ export async function getPayLink(ref: string): Promise<PayLink | null> {
   return { ...(row as PayLink), ...(await knownDetails(ref)) }
 }
 
-/** The RPC doesn't return these two; a failed read only means the page asks for them. */
-async function knownDetails(ref: string): Promise<Pick<PayLink, 'location_url' | 'seller_phone'>> {
-  const { data, error } = await db().from('bookings').select('location_url, location_lat, location_lng, seller_phone').eq('id', ref).maybeSingle()
+/** The RPC doesn't return these; a failed read only means the page asks for them. */
+async function knownDetails(ref: string): Promise<Pick<PayLink, 'location_url' | 'seller_phone' | 'supercar'>> {
+  const { data, error } = await db().from('bookings').select('package_id, location_url, location_lat, location_lng, seller_phone').eq('id', ref).maybeSingle()
   if (error) console.error('[pay-link] details read failed', { ref }, error)
-  const b = data as { location_url: string | null; location_lat: number | null; location_lng: number | null; seller_phone: string | null } | null
+  const b = data as { package_id: string; location_url: string | null; location_lat: number | null; location_lng: number | null; seller_phone: string | null } | null
   return {
+    supercar: b?.package_id === 'supercar',
     location_url: mapsLinkIn(b?.location_url) ?? (b?.location_lat != null && b.location_lng != null ? `https://www.google.com/maps?q=${b.location_lat},${b.location_lng}` : null),
     seller_phone: b?.seller_phone?.trim() || null,
   }
@@ -209,6 +212,18 @@ export async function confirmBalancePaid(ref: string, paymentIntentId: string | 
   if (error) throw error
   // The RPC returns the updated row — or an empty (all-null) row when nothing matched.
   return Boolean((data as { id?: string | null } | null)?.id)
+}
+
+/** Keep the email typed on Stripe's page with the booking, unless it already has one. Best-effort. */
+export async function saveCustomerEmail(ref: string, email: string | null | undefined): Promise<void> {
+  const value = email?.trim()
+  if (!value) return
+  try {
+    const { error } = await db().from('bookings').update({ customer_email: value }).eq('id', ref).or('customer_email.is.null,customer_email.eq.')
+    if (error) throw error
+  } catch (err) {
+    console.error('[pay-link] could not save the email (ignored)', { ref }, err)
+  }
 }
 
 /** Ask the admin app to dispatch now (it also dispatches on its own page loads). Best-effort. */

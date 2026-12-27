@@ -29,7 +29,7 @@ export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
   cancelled: 'Cancelled / Refunded',
 }
 
-export type PackageId = 'standard' | 'comprehensive' | 'premium'
+export type PackageId = 'standard' | 'comprehensive' | 'premium' | 'supercar'
 export type Emirate = 'Abu Dhabi' | 'Dubai' | 'Sharjah' | 'Ajman' | 'Umm Al Quwain' | 'Ras Al Khaimah' | 'Fujairah' | 'Al Ain'
 /** Fixed daily inspection slots (DB values, Asia/Dubai). Display via slotLabel(). */
 export type SlotTime = '09:30' | '11:45' | '14:00' | '16:15' | '18:30'

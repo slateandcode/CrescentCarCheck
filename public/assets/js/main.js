@@ -404,6 +404,7 @@
   const waPackageByCta = {
     'package-premium': 'Premium Inspection (AED 399)',
     'package-standard': 'Standard Inspection (AED 299)',
+    'package-supercar': 'Supercar Inspection (AED 1,899)',
     'package-help': 'Not sure yet'
   };
   let waCta = 'unknown';

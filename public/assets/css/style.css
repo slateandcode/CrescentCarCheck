@@ -908,3 +908,22 @@ dialog::backdrop { background: rgba(0, 0, 0, .74); }
   .facts li { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
   html:not(.motion) .brands__list { grid-template-columns: repeat(5, 1fr); }
 }
+
+/* ===== Supercar package (append to the end of style.css) ===== */
+.pkg--super { padding-top: 44px; }
+
+/* Three packages across on laptop (only where a Supercar card is present): compact so all three fit one screen */
+@media (min-width: 1100px) {
+  .pkgs:has(.pkg--super) { grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 28px; }
+  .pkgs:has(.pkg--super) .pkg { padding: 40px 18px 18px; }
+  .pkgs:has(.pkg--super) .pkg h3, .pkgs:has(.pkg--super) .pkg__price { font-size: 17px; }
+  .pkgs:has(.pkg--super) .pkg__tag { font-size: 12.5px; }
+  .pkgs:has(.pkg--super) .ticks--two { gap: 6px 8px; margin-top: 10px; }
+  .pkgs:has(.pkg--super) .ticks--two li { font-size: 12px; line-height: 1.18; grid-template-columns: 15px 1fr; gap: 5px; }
+  .pkgs:has(.pkg--super) .ticks--two .i { width: 15px; height: 15px; }
+  .pkgs:has(.pkg--super) .pkg__extra { margin-top: 8px; padding-top: 8px; margin-bottom: 12px; }
+  .pkgs:has(.pkg--super) .pkg .btn { min-height: 44px; margin-top: auto; }
+}
+
+/* Supercar package: black badge bar */
+.pkg--super .pkg__badge { background: #000; color: var(--sun); }

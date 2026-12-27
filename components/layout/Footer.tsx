@@ -13,7 +13,7 @@ export function Footer() {
           Driven by trust. Backed by detail.
         </p>
         <p className="site-foot__meta">
-          Dubai, UAE. © {new Date().getFullYear()} Crescent Car Check. <Link href="/privacy">Privacy policy</Link> · <Link href="/terms">Terms</Link>
+          Dubai, UAE. © {new Date().getFullYear()} Crescent Car Check. <Link href="/privacy">Privacy policy</Link> · <Link href="/terms">Terms and Conditions</Link>
         </p>
       </div>
     </footer>

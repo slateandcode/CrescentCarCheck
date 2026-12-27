@@ -11,7 +11,7 @@ import {
   rowToRecord,
 } from '@/lib/availability'
 import { notifyLatePaymentRefund, notifyPaidBooking, notifyUnrecordedRefund } from '@/lib/email'
-import { commitLinkPayment, confirmBalancePaid, pingDispatch } from '@/lib/pay-link'
+import { commitLinkPayment, confirmBalancePaid, pingDispatch, saveCustomerEmail } from '@/lib/pay-link'
 import { recordStripeRefund } from '@/lib/refunds'
 import { createTentativeHold } from '@/lib/calendar'
 import type { Booking } from '@/types/booking'
@@ -225,6 +225,7 @@ async function handlePaid(session: Stripe.Checkout.Session): Promise<void> {
       : null
   const promoCode = (await getCheckoutAmounts(session.id))?.promoCode ?? null
   await attachPaymentDetails(bookingId, { amountPaidFils, discountFils, promoCode })
+  await saveCustomerEmail(bookingId, session.customer_details?.email)
 
   // Tentative calendar hold — must NOT fail the paid booking.
   try {
@@ -256,6 +257,7 @@ async function handleLinkPayment(session: Stripe.Checkout.Session): Promise<void
   if (kind === 'balance') {
     if (session.payment_status !== 'paid') return
     const applied = await confirmBalancePaid(bookingId, paymentIntentId)
+    if (applied) await saveCustomerEmail(bookingId, session.customer_details?.email)
     if (!applied && paymentIntentId) {
       // Either a replay of this same payment (already recorded under its intent)…
       const existing = await getBookingById(bookingId)
@@ -301,6 +303,8 @@ async function handleLinkPayment(session: Stripe.Checkout.Session): Promise<void
     const amountPaid = typeof session.amount_total === 'number' ? session.amount_total / 100 : rowToRecord(row as Booking).totalPrice
     await notifyPaidBooking(rowToRecord(row as Booking), { amountPaid, discount: 0 })
   }
+  // After the emails above, so who is emailed about a link payment doesn't change.
+  await saveCustomerEmail(bookingId, session.customer_details?.email)
   // Dispatch now rather than on the admin app's next page load.
   await pingDispatch()
 }
