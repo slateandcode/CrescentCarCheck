@@ -13,6 +13,7 @@
 //          with trailing slashes to match how Netlify serves the folders
 //        - adds an "About Us" link (/about/) to the desktop nav and mobile menu
 //        - removes the hard-coded GTM container tag (Netlify injects the real one)
+//        - stamps each CSS/JS link with ?v=<content hash> so updates aren't served stale
 //   4. Builds public/about/index.html inside the client's page shell (SHELL_PAGE):
 //      his header, menu, footer, dialogs and scripts, with static-site/about.main.html
 //      as the content, his "Brands we inspect" and final call-to-action sections
@@ -20,6 +21,7 @@
 //   5. Writes static-site/pages.json, which next.config.ts reads to route
 //      /<page> to public/<page>/index.html.
 
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -142,7 +144,24 @@ function transform(html, file) {
   return html
 }
 
+// Cache busting: every /assets/*.css|js link gets ?v=<hash of the file>, replacing the
+// client's hand-set ?v= stamps. A changed file gets a new URL on every page at once,
+// so nobody keeps a stale copy; an unchanged file keeps its URL and stays cached.
+const fingerprints = new Map()
+function fingerprint(asset) {
+  if (!fingerprints.has(asset)) {
+    const file = path.join(PUBLIC, asset)
+    if (!fs.existsSync(file)) fail(`A page links /${asset}, which isn't in the zip's assets.`)
+    fingerprints.set(asset, crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex').slice(0, 10))
+  }
+  return fingerprints.get(asset)
+}
+
 const write = (rel, html) => {
+  html = html.replace(
+    /(["'])\/(assets\/(?:css|js)\/[\w.-]+\.(?:css|js))(?:\?v=[^"']*)?\1/g,
+    (_, q, asset) => `${q}/${asset}?v=${fingerprint(asset)}${q}`,
+  )
   const out = path.join(PUBLIC, rel)
   fs.mkdirSync(path.dirname(out), { recursive: true })
   fs.writeFileSync(out, html)
