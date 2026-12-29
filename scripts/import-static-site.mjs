@@ -18,12 +18,14 @@
 //      his header, menu, footer, dialogs and scripts, with static-site/about.main.html
 //      as the content, his "Brands we inspect" and final call-to-action sections
 //      lifted from the home page, and static-site/about.css for the About-only blocks.
-//   5. Writes static-site/pages.json, which next.config.ts reads to route
+//   5. Adds brand-logo alt text and structured data to every page (static-site/seo.mjs).
+//   6. Writes static-site/pages.json, which next.config.ts reads to route
 //      /<page> to public/<page>/index.html.
 
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { addSeo } from '../static-site/seo.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 const SRC = path.resolve(ROOT, process.argv[2] || 'crescent-site-updated')
@@ -168,9 +170,10 @@ const write = (rel, html) => {
 }
 
 const home = transform(fs.readFileSync(path.join(SRC, 'index.html'), 'utf8'), 'index.html')
-write('index.html', home)
+write('index.html', addSeo(home, '', fail))
 for (const p of pages) {
-  write(`${p}/index.html`, transform(fs.readFileSync(path.join(SRC, p, 'index.html'), 'utf8'), `${p}/index.html`))
+  const html = transform(fs.readFileSync(path.join(SRC, p, 'index.html'), 'utf8'), `${p}/index.html`)
+  write(`${p}/index.html`, addSeo(html, p, fail))
 }
 
 // ---- 4. about page -----------------------------------------------------------
@@ -202,9 +205,9 @@ const aboutMain = fs
   .replace('<!-- FINAL -->', final[0])
 about = mustReplace(about, /    <main id="top">[\s\S]*?<\/main>\n?/, aboutMain, '<main id="top">', 'about')
 if (about.includes('<!-- BRANDS -->') || about.includes('<!-- FINAL -->')) fail('about: a placeholder was not filled.')
-write('about/index.html', about)
+write('about/index.html', addSeo(about, 'about', fail))
 
-// ---- 5. manifest -------------------------------------------------------------
+// ---- 6. manifest -------------------------------------------------------------
 fs.writeFileSync(MANIFEST, JSON.stringify({ source: path.relative(ROOT, SRC), pages: allPages }, null, 2) + '\n')
 
 console.log(`✓ Imported ${pages.length + 1} client pages + about into public/`)
