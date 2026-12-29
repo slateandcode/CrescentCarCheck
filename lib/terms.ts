@@ -6,7 +6,7 @@ import sections from './terms.json'
  */
 
 /** The day this wording went live, shown in all three languages. */
-const UPDATED = '2026-12-23'
+const UPDATED = '2026-12-29'
 
 export type TermsLang = 'en' | 'hi' | 'ar'
 
